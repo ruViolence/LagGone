@@ -1,5 +1,7 @@
 package ru.violence.laggone.listener;
 
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+
 import java.util.Arrays;
 
 /**
@@ -8,10 +10,16 @@ import java.util.Arrays;
  * the whole chunk.
  */
 final class SectionCensus {
-    private int minSection;
-    private int[] limited;
+    private final int minSection;
+    private final int[] limited;
     private final int[][] typed;
     private final int[] typedInChunk;
+    /**
+     * Sections below or above the world's height, each counted on its own as inside the world: the section limit,
+     * then each custom type. A creature levitated millions of blocks up stands in such a section; sizing the arrays to
+     * reach it cost tens of megabytes a chunk every tick. Null until a census meets one.
+     */
+    private Int2ObjectOpenHashMap<int[]> outside;
 
     SectionCensus(int minSection, int sections, int types) {
         this.minSection = minSection;
@@ -24,52 +32,55 @@ final class SectionCensus {
      * @param type the entity's custom type index, or -1 if no custom limit names its type
      */
     void add(int section, boolean limitedEntity, int type, int delta) {
-        int i = section - this.minSection;
-        if (i < 0 || i >= this.limited.length) {
-            grow(section);
-            i = section - this.minSection;
+        int i = index(section);
+        if (i >= 0) {
+            if (limitedEntity) this.limited[i] += delta;
+            if (type >= 0) this.typed[type][i] += delta;
+        } else {
+            int[] counts = outsideCounts(section);
+            if (limitedEntity) counts[0] += delta;
+            if (type >= 0) counts[1 + type] += delta;
         }
-        if (limitedEntity) this.limited[i] += delta;
-        if (type >= 0) {
-            this.typed[type][i] += delta;
-            this.typedInChunk[type] += delta;
-        }
+        if (type >= 0) this.typedInChunk[type] += delta;
     }
 
     int limited(int section) {
-        int i = section - this.minSection;
-        return i >= 0 && i < this.limited.length ? this.limited[i] : 0;
+        int i = index(section);
+        if (i >= 0) return this.limited[i];
+        int[] counts = this.outside == null ? null : this.outside.get(section);
+        return counts == null ? 0 : counts[0];
     }
 
     int typed(int type, int section) {
-        int i = section - this.minSection;
-        return i >= 0 && i < this.limited.length ? this.typed[type][i] : 0;
+        int i = index(section);
+        if (i >= 0) return this.typed[type][i];
+        int[] counts = this.outside == null ? null : this.outside.get(section);
+        return counts == null ? 0 : counts[1 + type];
     }
 
     int typedInChunk(int type) {
         return this.typedInChunk[type];
     }
 
-    // An entity below or above the world's height
-    private void grow(int section) {
-        int newMin = Math.min(this.minSection, section);
-        int newMax = Math.max(this.minSection + this.limited.length - 1, section);
-        int shift = this.minSection - newMin;
-        this.limited = shifted(this.limited, newMax - newMin + 1, shift);
-        for (int t = 0; t < this.typed.length; t++) {
-            this.typed[t] = shifted(this.typed[t], newMax - newMin + 1, shift);
-        }
-        this.minSection = newMin;
+    // The array index of a section inside the world's height, or -1 for one below or above it
+    private int index(int section) {
+        long i = (long) section - this.minSection;
+        return i >= 0 && i < this.limited.length ? (int) i : -1;
     }
 
-    private static int[] shifted(int[] counts, int size, int shift) {
-        int[] grown = new int[size];
-        System.arraycopy(counts, 0, grown, shift, counts.length);
-        return grown;
+    private int[] outsideCounts(int section) {
+        if (this.outside == null) this.outside = new Int2ObjectOpenHashMap<>();
+        int[] counts = this.outside.get(section);
+        if (counts == null) {
+            counts = new int[1 + this.typed.length];
+            this.outside.put(section, counts);
+        }
+        return counts;
     }
 
     @Override
     public String toString() {
-        return "SectionCensus{minSection=" + this.minSection + ", limited=" + Arrays.toString(this.limited) + "}";
+        return "SectionCensus{minSection=" + this.minSection + ", limited=" + Arrays.toString(this.limited)
+                + ", outside=" + (this.outside == null ? "{}" : this.outside.keySet()) + "}";
     }
 }
