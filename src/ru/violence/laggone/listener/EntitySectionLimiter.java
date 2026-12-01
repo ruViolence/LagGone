@@ -252,20 +252,20 @@ public class EntitySectionLimiter implements Listener {
 
         // TODO: Count the custom limits
 
-        // Check sections and delete overload section entities
+        // Remove what a section holds past the limit, counted as the limit counts everywhere else: the entities it never
+        // limits (items, experience orbs, frames, named or tamed creatures) neither count nor go; counted with them, 40
+        // dropped items would cost a section all of its 10 creatures. On Paper 1.20+ a chunk's entities unload apart from
+        // it and this event finds none (bench 2026-12-01: 40 items + 10 cows, and 30 named + 10 plain cows, all kept).
         for (List<Entity> slice : sectionEntities.values()) {
-            if (!isAboveSectionLimit(slice.size())) continue;
-
-            final int toRemove = slice.size() - this.limitPerSection;
-            int removed = 0;
-
+            List<Entity> limited = new ArrayList<>(slice.size());
             for (Entity entity : slice) {
-                if (isSensitiveEntity(entity)) continue;
+                if (!isSensitiveEntity(entity)) limited.add(entity);
+            }
+            if (!isAboveSectionLimit(limited.size())) continue;
 
-                entity.remove();
-                if (++removed >= toRemove) {
-                    break;
-                }
+            final int toRemove = limited.size() - this.limitPerSection;
+            for (int i = 0; i < toRemove; i++) {
+                limited.get(i).remove();
             }
         }
     }
