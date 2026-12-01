@@ -45,3 +45,12 @@ entity-remover:
     - WITHER_SKULL
 item-drop-rate-limiter:
   enabled: false
+# Removes any entity but a player once it is more than `margin` blocks above the top or below the bottom of its world:
+# a creature a levitation potion lifts without end, a ghast fireball fired straight up. A player's mount, seat or
+# passenger stays. Checked as living entities move, as chunks load their entities, every 5 s for fireballs, wither
+# skulls and wind charges (no gravity), and in a sweep of all entities every `full-sweep-period-minutes`.
+outside-world-remover:
+  enabled: false
+  margin: 1024
+  full-sweep-period-minutes: 10
+  ignored-entity: []
