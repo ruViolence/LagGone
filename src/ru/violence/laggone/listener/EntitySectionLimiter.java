@@ -36,6 +36,8 @@ public class EntitySectionLimiter implements Listener {
     private final int limitPerSection;
     private final boolean ignoreNamed;
     private final boolean ignoreTamed;
+    // Creatures a player hatched from a spawn egg (by hand or from a dispenser): bought, placed, and theirs, as named ones
+    private final boolean ignoreSpawnEgg;
     private final int removeStrategy;
     private final Set<EntityType> ignoredEntities = EnumSet.noneOf(EntityType.class);
     private final List<CustomLimit> customLimits = new ArrayList<>();
@@ -93,6 +95,7 @@ public class EntitySectionLimiter implements Listener {
         this.limitPerSection = plugin.getConfig().getInt("entity-section-limiter.limit-per-section", 128);
         this.ignoreNamed = plugin.getConfig().getBoolean("entity-section-limiter.ignore-named", true);
         this.ignoreTamed = plugin.getConfig().getBoolean("entity-section-limiter.ignore-tamed", true);
+        this.ignoreSpawnEgg = plugin.getConfig().getBoolean("entity-section-limiter.ignore-spawn-egg", false);
         this.removeStrategy = plugin.getConfig().getInt("entity-section-limiter.remove-strategy", 0);
 
         for (String entityTypeS : plugin.getConfig().getStringList("entity-section-limiter.ignored-entity")) {
@@ -138,6 +141,7 @@ public class EntitySectionLimiter implements Listener {
     @EventHandler(ignoreCancelled = true, priority = EventPriority.MONITOR)
     public void onCreatureSpawnEvent(CreatureSpawnEvent event) {
         if (event.getSpawnReason() == CreatureSpawnEvent.SpawnReason.CUSTOM) return;
+        if (this.ignoreSpawnEgg && isSpawnEggReason(event.getSpawnReason())) return;
         if (isSensitiveEntity(event.getEntity())) return;
 
         if (isShouldBeCancelled(event.getEntity(), event.getLocation())) {
@@ -497,7 +501,13 @@ public class EntitySectionLimiter implements Listener {
         if (this.ignoredEntities.contains(type)) return true;
         if (this.ignoreNamed && entity.customName() != null) return true;
         if (this.ignoreTamed && entity instanceof Tameable tameable && tameable.isTamed()) return true;
+        // Paper keeps the reason with the entity on disk, so an egg's creature stays one after a restart
+        if (this.ignoreSpawnEgg && isSpawnEggReason(entity.getEntitySpawnReason())) return true;
 
         return false;
+    }
+
+    private static boolean isSpawnEggReason(CreatureSpawnEvent.SpawnReason reason) {
+        return reason == CreatureSpawnEvent.SpawnReason.SPAWNER_EGG || reason == CreatureSpawnEvent.SpawnReason.DISPENSE_EGG;
     }
 }

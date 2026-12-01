@@ -2,6 +2,8 @@ entity-section-limiter:
   limit-per-section: 128
   ignore-named: true
   ignore-tamed: true
+  # Creatures hatched from a spawn egg, by hand or from a dispenser, are left alone like named ones
+  ignore-spawn-egg: false
   remove-strategy: 0
   ignored-entity:
     - ELDER_GUARDIAN
